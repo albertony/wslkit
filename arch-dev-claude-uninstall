@@ -67,16 +67,18 @@ else
     claude_json="${HOME}/.claude.json"
 fi
 
-# There is also a seprate Anthropic config dir, where an Anthropic profile
-# is stored if Anthropic Console account was used as the login method. This
-# is shared with ant CLI, if that is installed, but we assume not.
-anthropic_config_dir="${ANTHROPIC_CONFIG_DIR:-$os_config_home}"
-
 # Resolve XDG standard base directories, falling back to XDG defaults.
 os_config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 os_data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 os_state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
 os_cache_home="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+# There is also a separate Anthropic config dir, where an Anthropic profile
+# is stored if Anthropic Console account was used as the login method. This
+# is shared with ant CLI, if that is installed, but we assume not. It is
+# ANTHROPIC_CONFIG_DIR if set, else subdirectory anthropic of the XDG config
+# directory (considering XDG_CONFIG_HOME), i.e. ~/.config/anthropic by default.
+anthropic_config_dir="${ANTHROPIC_CONFIG_DIR:-$os_config_home/anthropic}"
 
 # Remove application files.
 echo "Removing application files..."
