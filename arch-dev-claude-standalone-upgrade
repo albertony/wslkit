@@ -12,7 +12,7 @@
 # application executable is directly installed as ~/.local/bin/claude,
 # and we update it by downloading and replacing it with the specified or latest
 # version. The Zstandard compressed variant claude.zst is preferred when
-# available, which is less than a fourth of the size of the uncompressed
+# available, which is about a third of the size of the uncompressed
 # executable, and the result is verified the same way regardless.
 # In the regular setup this is simply a symlink to one of several
 # versions of the executable installed into directory ~/.local/share/claude.
@@ -177,7 +177,8 @@ if [ "$version" != "$existing_version" ]; then
     # the regular manifest.json there is a manifest.zst.json, describing the
     # same executables compressed with Zstandard and published alongside them
     # as claude.zst instead of claude. For linux-x64 the compressed download is
-    # around 65 MiB instead of around 300 MiB, i.e. less than a fourth!
+    # around 140 MiB instead of around 400 MiB as of version 2.1.335, i.e.
+    # about a third!
     # The size and checksum in the compressed manifest describe the compressed
     # file, so they are verified on the downloaded file before decompressing,
     # and then the decompressed result is verified against the size and

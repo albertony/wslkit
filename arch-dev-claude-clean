@@ -6,21 +6,33 @@
 # history, file history, various state, plans, cache etc, but keeps the
 # important configuration and authentication credentials.
 #
+# Note that two of the removed directories contain more than disposable data.
+# Directory projects also contains the auto memory that Claude Code saves per
+# project since version 2.1.59, in subdirectory memory of each project
+# directory. Since version 2.1.74 it can be stored elsewhere instead, by
+# setting autoMemoryDirectory. Directory agents contains user-level subagent
+# definitions, which are configuration.
+#
 # Claude Code persists a lot of session and history data, but cleans up most
 # of it automatically, by default after 30 days (e.g. sessions that have been
 # inactive this long). The time is configurable with settings.json parameter
-# cleanupPeriodDays, and it is considered by session persistence and file
-# history. Despite what the documentation says, it seems one can set value 0 to
-# turn off the persistence. There is also an undocumented environment variable
-# CLAUDE_CODE_SKIP_PROMPT_HISTORY that can be set to turn off the prompt
-# history persistence, but also session persistence. Officially there is
-# command-line argument --no-session-persistence that claude can be started
-# with to disable session persistence for that instance. As of Claude Code
-# version 2.1.92, there is no built-in method to get rid of these things on
-# demand, and it is not that clear what data is persisted when and for how
-# long. This script can be used for a thorough clean to be sure. For an even
-# more thorough clean, use the uninstall script and then the install script to
-# start completely from scratch.
+# cleanupPeriodDays. The cleanup covers, among other things, session
+# transcripts (including those of subagents since version 2.1.110), file
+# history, tool results (since version 2.1.83), and tasks, shell snapshots and
+# configuration backups (since version 2.1.117). Setting value 0 used to
+# silently turn off transcript persistence, but since version 2.1.89 it is
+# rejected with a validation error. There is also an undocumented environment
+# variable CLAUDE_CODE_SKIP_PROMPT_HISTORY that can be set to turn off the
+# prompt history persistence, but also session persistence. Officially there
+# is command-line argument --no-session-persistence that claude can be started
+# with to disable session persistence for that instance. Since version 2.1.126
+# there is also a built-in command claude purge (named claude project purge
+# before version 2.1.288) that deletes all Claude Code state for a project on
+# demand, i.e. transcripts, tasks, file history and its entry in the global
+# configuration file. But it is still not that clear what data is persisted
+# when and for how long. This script can be used for a thorough clean to be
+# sure. For an even more thorough clean, use the uninstall script and then the
+# install script to start completely from scratch.
 #
 # This also removes any old versions of the application executables from a
 # regular setup. At the end, any remaining empty directories from the user home
@@ -59,6 +71,15 @@ bin_dir="${HOME}/.local/bin"
 # CLAUDE_CONFIG_DIR, Claude does not consider XDG_CONFIG_HOME.
 config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
+# Resolve global configuration file.
+# It is ~/.claude.json by default, but stored as .claude.json inside the
+# configuration directory when CLAUDE_CONFIG_DIR is set.
+if [ -n "${CLAUDE_CONFIG_DIR}" ]; then
+    claude_json="${CLAUDE_CONFIG_DIR}/.claude.json"
+else
+    claude_json="${HOME}/.claude.json"
+fi
+
 # Resolve XDG standard base directories, falling back to XDG defaults.
 # Ignoring XDG_CONFIG_HOME as per comment above.
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -80,6 +101,7 @@ find "${data_home}/claude/versions" -maxdepth 1 -type f -not -path "$(readlink -
 # keybindings.json should be deleted?
 echo "Cleaning up data files..."
 echo "Considering configuration directory '${config_dir}'"
+echo "Considering global configuration file '${claude_json}'"
 echo "Considering cache directory '${cache_home}'"
 echo "Considering state directory '${state_home}'"
 rm --recursive --force "${config_dir}/agents"
@@ -93,10 +115,12 @@ rm --recursive --force "${config_dir}/image-cache"
 rm --recursive --force "${config_dir}/jobs"
 rm --recursive --force "${config_dir}/paste-cache"
 rm --recursive --force "${config_dir}/plans"
+rm --recursive --force "${config_dir}/plugins/.trash" # Recoverable trash of removed plugins, which grew without limit before version 2.1.314
 rm --recursive --force "${config_dir}/projects"
 rm --recursive --force "${config_dir}/session-env"
 rm --recursive --force "${config_dir}/sessions"
 rm --recursive --force "${config_dir}/shell-snapshots"
+rm --recursive --force "${config_dir}/skills/.trash" # Recoverable trash of removed skills, which grew without limit before version 2.1.314
 rm --recursive --force "${config_dir}/tasks"
 rm --recursive --force "${config_dir}/teams"
 rm --recursive --force "${config_dir}/telemetry"
@@ -107,6 +131,8 @@ rm --recursive --force "${cache_home}/claude"
 rm --recursive --force "${cache_home}/claude-cli-nodejs"
 rm --recursive --force "${state_home}/claude"
 rm --force "${config_dir}/history.jsonl"
+rm --force "${config_dir}/.oauth_refresh.lock.owner.tmp."* # Leftovers from OAuth token refresh locking, which piled up before version 2.1.325
+rm --force "${claude_json}.backup"* # Old backups of the global configuration file, from before version 2.1.47 moved them into the backups directory
 
 # Cleanup remaining empty directories.
 # Note that the base directories themselves will also be deleted if left empty.

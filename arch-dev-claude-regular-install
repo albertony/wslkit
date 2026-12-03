@@ -129,8 +129,8 @@ fi
 #   application executable.
 # - Download the application executable as a temporary file, and verify
 #   checksum (and size). Prefer the Zstandard compressed variant claude.zst,
-#   described by the separate manifest manifest.zst.json, which is less than a
-#   fourth of the size of the uncompressed executable. It is verified against
+#   described by the separate manifest manifest.zst.json, which is about a
+#   third of the size of the uncompressed executable. It is verified against
 #   the compressed manifest, then decompressed, and the result verified against
 #   the regular manifest like an uncompressed download.
 # - Run the downloaded application executable with argument "install", to
@@ -139,11 +139,11 @@ fi
 #   and creates directory structure in home (~/.claude.json, ~/.claude/,
 #   ~/.cache/, ~/.local/ etc). Without arguments, this installs the latest
 #   version, but can also specify "latest", "stable" or a specific version.
-#   Note that this actually downloads the application executable it installs,
-#   and when this is the latest version it is exactly the same as the one we
-#   have already downloaded and are running the install with! That is 200 MiB
-#   wasted download! Downloading the compressed variant, as done below, at
-#   least reduces our part of that waste to less than a fourth.
+#   Note that this downloads the application executable it installs, unless
+#   it is the latest version, which is exactly the same as the one we have
+#   already downloaded and are running the install with. Before Claude Code
+#   version 2.1.323 it downloaded that too, a wasted download of the whole
+#   executable!
 #echo
 echo "Installing Claude Code application..."
 base_url=https://downloads.claude.ai/claude-code-releases
@@ -183,9 +183,9 @@ fi
 # regular manifest.json there is a manifest.zst.json, describing the same
 # executables compressed with Zstandard and published alongside them as
 # claude.zst instead of claude. For linux-x64 the compressed download is around
-# 65 MiB instead of around 300 MiB, i.e. less than a fourth! Note that this only
-# helps for the temporary installer downloaded here, the built-in install
-# procedure still downloads whatever it downloads on its own.
+# 140 MiB instead of around 400 MiB as of version 2.1.335, i.e. about a third!
+# Note that this only helps for the temporary installer downloaded here, the
+# built-in install procedure still downloads whatever it downloads on its own.
 # The size and checksum in the compressed manifest describe the compressed file,
 # so they are verified on the downloaded file before decompressing, and then the
 # decompressed result is verified against the size and checksum from the regular

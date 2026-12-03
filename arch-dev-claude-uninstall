@@ -36,6 +36,14 @@
 # ${claude_config_dir}/settings.json for user settings which overlaps with the
 # shared project settings for the home directory. We will delete both of these.
 #
+# Note that removing the files does not log out from the account Claude Code
+# may have been signed in to: The login stays valid on the server until it
+# expires, unless it is revoked by logging out explicitly. This script does not
+# do that, so to revoke the login, run command 'claude auth logout' (or /logout
+# from within Claude Code) before running this script. Since Claude Code
+# version 2.1.326 it retries revoking the login, and says where to revoke it
+# if the server does not confirm.
+#
 # Passes any script arguments to the pacman commands, so can execute script with
 # --noconfirm for instance to run non-interactively proceeding without prompting
 # user.
@@ -86,22 +94,22 @@ echo "Considering binary directory '${bin_dir}'"
 echo "Considering os data directory '${os_data_home}'"
 rm --force "${bin_dir}/claude" # In regular setup this is a symlink to the current version of the application executable, in standalone this is the actual executable
 rm --recursive --force "${os_data_home}/claude" # In regular setup this contains multiple versions of the actual application executable
+rm --force "${os_data_home}/applications/claude-code-url-handler.desktop" # Desktop entry for the claude-cli:// URL handler, registered on startup unless setting disableDeepLinkRegistration is "disable"
 
 # Remove data files.
 echo "Removing data files..."
 echo "Considering global claude configuration file '${claude_json}'"
 echo "Considering claude configuration directory '${claude_config_dir}'"
 echo "Considering anthropic configuration directory '${anthropic_config_dir}'"
-echo "Considering os configuration directory '${os_config_home}'"
 echo "Considering os cache directory '${os_cache_home}'"
 echo "Considering os state directory '${os_state_home}'"
 rm --force "${claude_json}" # Remove global settings, with user preferences, OAuth session, state etc.
+rm --force "${claude_json}.backup"* # Old backups of the global configuration file, from before version 2.1.47 moved them into the backups directory
 rm --recursive --force "${claude_config_dir}" # Remove configuration directory, with user settings, backups, downloads, cache
 rm --recursive --force "${anthropic_config_dir}" # Remove the additional Anthropic configuration directory, with any Anthropic profiles containing credentials for Anthropic Console
 rm --recursive --force "${os_cache_home}/claude" # Cache
 rm --recursive --force "${os_cache_home}/claude-cli-nodejs" # Cache
 rm --recursive --force "${os_state_home}/claude" # Locks
-rm --force "${os_config_home}/applications/claude-code-url-handler.desktop" # Desktop entry
 
 
 # Cleanup remaining empty directories.

@@ -26,12 +26,14 @@
 # With a regular install there are multiple versions of the executable
 # installed into directory ~/.local/share/claude/versions, and
 # ~/.local/bin/claude is just a symlink to the current (latest) version. The
-# application executable is quite big, over 200 MiB. So the regular setup
-# wastes disk space. Also the install process wastes network traffic, because
-# the executable is actually downloaded twice (first time only to get a
-# temporary copy to run the install command with). This script downloads it
-# once, and downloads the compressed variant when available, which is less
-# than a fourth of the size.
+# application executable is quite big, around 400 MiB. So the regular setup
+# wastes disk space. The install process may also waste network traffic: It
+# first downloads the latest version to run the install command with, and the
+# install command then downloads the version to install. Before Claude Code
+# version 2.1.323 this happened even when installing the latest version, so the
+# same executable was downloaded twice. This script downloads it only once, and
+# downloads the compressed variant when available, which is about a third of
+# the size.
 #
 # Note that if the built-in update functionality is used, either the
 # auto-updater or the 'claude update' command, it will migrate to the regular
@@ -55,8 +57,8 @@
 #   application executable.
 # - Download the application executable as a temporary file, and verify
 #   checksum (and size). Prefer the Zstandard compressed variant claude.zst,
-#   described by the separate manifest manifest.zst.json, which is less than a
-#   fourth of the size of the uncompressed executable. It is verified against
+#   described by the separate manifest manifest.zst.json, which is about a
+#   third of the size of the uncompressed executable. It is verified against
 #   the compressed manifest, then decompressed, and the result verified against
 #   the regular manifest like an uncompressed download.
 # - Run the downloaded application executable with argument "install", to
@@ -65,10 +67,11 @@
 #   and creates directory structure in home (~/.claude.json, ~/.claude/,
 #   ~/.cache/, ~/.local/ etc). Without arguments, this installs the latest
 #   version, but can also specify "latest", "stable" or a specific version.
-#   Note that this actually downloads the application executable it installs,
-#   and when this is the latest version it is exactly the same as the one we
-#   have already downloaded and are running the install with! That is 200 MiB
-#   wasted download!
+#   Note that this downloads the application executable it installs, unless
+#   it is the latest version, which is exactly the same as the one we have
+#   already downloaded and are running the install with. Before Claude Code
+#   version 2.1.323 it downloaded that too, a wasted download of the whole
+#   executable!
 # Skipping the install procedure like we do here works just fine. In addition
 # to the lack of a versioned symbolic link described previously, it does not
 # create the initial home directory structure either, but this will be created
@@ -250,7 +253,7 @@ trap 'rm --force "${download_file}.zst" "${download_file}"; exit 1' HUP INT TERM
 # regular manifest.json there is a manifest.zst.json, describing the same
 # executables compressed with Zstandard and published alongside them as
 # claude.zst instead of claude. For linux-x64 the compressed download is around
-# 65 MiB instead of around 300 MiB, i.e. less than a fourth!
+# 140 MiB instead of around 400 MiB as of version 2.1.335, i.e. about a third!
 # The size and checksum in the compressed manifest describe the compressed file,
 # so they are verified on the downloaded file before decompressing, and then the
 # decompressed result is verified against the size and checksum from the regular
