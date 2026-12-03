@@ -335,6 +335,8 @@ if [ ! -f "$settings_file" ] || [ -w "$settings_file" ]; then
   "allowedMcpServers": [],
   "sandbox": {
     "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
     "autoAllowBashIfSandboxed": false
   },
   "env": {
