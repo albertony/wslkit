@@ -15,12 +15,16 @@
 #     or open the interactive session picker.
 #   - This runs with argument --resume.
 # - ccs (stealth):
-#   - Start REPL without storing session, prompt history and file history.
+#   - Start REPL without storing session, prompt history, file history and
+#     auto memory.
 #   - This sets undocumented environment variable
 #     CLAUDE_CODE_SKIP_PROMPT_HISTORY that disables prompt history, and also
 #     session persistence (despite the name).
 #   - This sets documented environment variable
 #     CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING that disables file history storage.
+#   - This sets documented environment variable
+#     CLAUDE_CODE_DISABLE_AUTO_MEMORY that disables auto memory, so Claude does
+#     not create or load auto memory files.
 # - ccp (print):
 #   - Run a single command line prompt and print response, without entering
 #     REPL, and without creating and persisting it as a session.
@@ -49,7 +53,7 @@
     "ccn=claude" \
     "ccc=claude --continue" \
     "ccr=claude --resume" \
-    "ccs=CLAUDE_CODE_SKIP_PROMPT_HISTORY=1 CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1 claude" \
+    "ccs=CLAUDE_CODE_SKIP_PROMPT_HISTORY=1 CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude" \
     "ccp=claude --no-session-persistence --print"
     #"ccd=claude --dangerously-skip-permissions"
     #"cca=claude --permission-mode auto"
