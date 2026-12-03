@@ -61,7 +61,7 @@
 # Run script ./arch-setup first to ensure this!
 #
 # SEE ALSO:
-#   https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/bootstrap.sh
+#   https://downloads.claude.ai/claude-code-releases/bootstrap.sh
 #
 
 # If we could always assume that the distro is always set up with a non-root
@@ -146,7 +146,7 @@ fi
 #   least reduces our part of that waste to less than a fourth.
 #echo
 echo "Installing Claude Code application..."
-base_url=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
+base_url=https://downloads.claude.ai/claude-code-releases
 version=$(curl --fail --silent --show-error --location "${base_url}/latest")
 if [ -z "$version" ]; then
     echo "Failed to fetch version" >&2

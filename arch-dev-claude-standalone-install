@@ -125,7 +125,7 @@
 # Run script ./arch-setup first to ensure this!
 #
 # SEE ALSO:
-#   https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/bootstrap.sh
+#   https://downloads.claude.ai/claude-code-releases/bootstrap.sh
 #
 
 # If we could always assume that the distro is always set up with a non-root
@@ -194,7 +194,7 @@ fi
 echo "Installing Claude Code..."
 
 # Download version and install as user-specific application ~/.local/bin/claude.
-base_url=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
+base_url=https://downloads.claude.ai/claude-code-releases
 if echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     echo "Specific version ${version}"
 else

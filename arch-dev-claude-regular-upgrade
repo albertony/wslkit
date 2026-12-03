@@ -40,7 +40,7 @@
 # means if there is an update available, it will be installed.
 #
 # SEE ALSO:
-#   https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/bootstrap.sh
+#   https://downloads.claude.ai/claude-code-releases/bootstrap.sh
 #
 
 # If we could always assume that the distro is always set up with a non-root
@@ -83,7 +83,7 @@ fi
 echo "Existing version is ${existing_version}"
 
 echo "Finding latest version..."
-base_url=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
+base_url=https://downloads.claude.ai/claude-code-releases
 latest_version=$(curl --fail --silent --show-error --location "${base_url}/latest")
 if [ -z "$latest_version" ]; then
     echo "Failed to fetch latest version" >&2
