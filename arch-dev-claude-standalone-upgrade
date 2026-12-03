@@ -159,6 +159,20 @@ if [ "$version" != "$existing_version" ]; then
         echo "Failed to fetch expected checksum from version manifest" >&2
         exit 1
     fi
+    # Download into a temporary file in the same directory as the executable,
+    # for atomic replacement: Within the same file system, moving the verified
+    # file into place is a rename, which atomically replaces the existing file.
+    # A move from /tmp, which is typically a tmpfs, is instead done by deleting
+    # the existing file and copying the new one, leaving the executable missing
+    # or partially written if failing, e.g. when running out of disk space.
+    # The temporary file is hidden, since the directory is in PATH, and removed
+    # if interrupted, since unlike in /tmp it will not be cleaned up on reboot.
+    if ! mkdir -p "${bin_dir}"; then
+        echo "Failed to create directory '${bin_dir}'" >&2
+        exit 1
+    fi
+    download_file="${bin_dir}/.claude-installer-${version}"
+    trap 'rm --force "${download_file}.zst" "${download_file}"; exit 1' HUP INT TERM
     # Prefer a compressed download, to reduce network traffic. In addition to
     # the regular manifest.json there is a manifest.zst.json, describing the
     # same executables compressed with Zstandard and published alongside them
@@ -196,66 +210,68 @@ if [ "$version" != "$existing_version" ]; then
                 exit 1
             fi
             echo "Downloading compressed..."
-            if ! curl --fail --silent --show-error --location "${base_url}/${version}/linux-x64/claude.zst" --output "/tmp/claude-installer-${version}.zst"; then
+            if ! curl --fail --silent --show-error --location "${base_url}/${version}/linux-x64/claude.zst" --output "${download_file}.zst"; then
                 echo "Failed!" >&2
-                rm --force "/tmp/claude-installer-${version}.zst"
+                rm --force "${download_file}.zst"
                 exit 1
             fi
             echo "Verifying compressed..."
-            actual_zst_size=$(stat -c %s "/tmp/claude-installer-${version}.zst")
+            actual_zst_size=$(stat -c %s "${download_file}.zst")
             if [ "$actual_zst_size" != "$expected_zst_size" ]; then
                 echo "Size mismatch, expected ${expected_zst_size} but was ${actual_zst_size}" >&2
-                rm --force "/tmp/claude-installer-${version}.zst"
+                rm --force "${download_file}.zst"
                 exit 1
             fi
-            actual_zst_checksum=$(sha256sum "/tmp/claude-installer-${version}.zst" | cut -d' ' -f1)
+            actual_zst_checksum=$(sha256sum "${download_file}.zst" | cut -d' ' -f1)
             if [ "$actual_zst_checksum" != "$expected_zst_checksum" ]; then
                 echo "Checksum mismatch, expected ${expected_zst_checksum} but was ${actual_zst_checksum}" >&2
-                rm --force "/tmp/claude-installer-${version}.zst"
+                rm --force "${download_file}.zst"
                 exit 1
             fi
             echo "Decompressing..."
-            if ! zstd --decompress --quiet --stdout "/tmp/claude-installer-${version}.zst" > "/tmp/claude-installer-${version}"; then
+            if ! zstd --decompress --quiet --stdout "${download_file}.zst" > "${download_file}"; then
                 echo "Failed!" >&2
-                rm --force "/tmp/claude-installer-${version}.zst" "/tmp/claude-installer-${version}"
+                rm --force "${download_file}.zst" "${download_file}"
                 exit 1
             fi
-            rm --force "/tmp/claude-installer-${version}.zst"
+            rm --force "${download_file}.zst"
             downloaded=1
         fi
     fi
     if [ -z "$downloaded" ]; then
         echo "Downloading..."
-        if ! curl --fail --silent --show-error --location "${base_url}/${version}/linux-x64/claude" --output "/tmp/claude-installer-${version}"; then
+        if ! curl --fail --silent --show-error --location "${base_url}/${version}/linux-x64/claude" --output "${download_file}"; then
             echo "Failed!" >&2
+            rm --force "${download_file}"
             exit 1
         fi
     fi
     echo "Verifying..."
-    actual_size=$(stat -c %s "/tmp/claude-installer-${version}")
+    actual_size=$(stat -c %s "${download_file}")
     if [ "$actual_size" != "$expected_size" ]; then
         echo "Size mismatch, expected ${expected_size} but was ${actual_size}" >&2
-        rm --force "/tmp/claude-installer-${version}"
+        rm --force "${download_file}"
         exit 1
     fi
-    actual_checksum=$(sha256sum "/tmp/claude-installer-${version}" | cut -d' ' -f1)
+    actual_checksum=$(sha256sum "${download_file}" | cut -d' ' -f1)
     if [ "$actual_checksum" != "$expected_checksum" ]; then
         echo "Checksum mismatch, expected ${expected_checksum} but was ${actual_checksum}" >&2
-        rm --force "/tmp/claude-installer-${version}"
+        rm --force "${download_file}"
         exit 1
     fi
     echo "Installing..."
-    if ! mkdir -p "${bin_dir}"; then
-        echo "Failed to create directory '${bin_dir}'" >&2
-        rm --force "/tmp/claude-installer-${version}"
+    # Set execute permission before moving into place, so it is never in place without it.
+    if ! chmod +x "${download_file}"; then
+        echo "Failed to set execute permission on '${download_file}'" >&2
+        rm --force "${download_file}"
         exit 1
     fi
-    if ! mv "/tmp/claude-installer-${version}" "${bin_dir}/claude"; then
+    if ! mv "${download_file}" "${bin_dir}/claude"; then
         echo "Failed to install new executable as '${bin_dir}/claude'" >&2
-        rm --force "/tmp/claude-installer-${version}"
+        rm --force "${download_file}"
         exit 1
     fi
-    chmod +x "${bin_dir}/claude"
+    trap - HUP INT TERM
     new_version=$(claude --version | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\) (Claude Code)$/\1/p')
     if [ -z "$new_version" ]; then
         echo "Failed to find new version from output of command 'claude'" >&2
