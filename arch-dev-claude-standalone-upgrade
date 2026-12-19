@@ -12,7 +12,7 @@
 # application executable is directly installed as ~/.local/bin/claude,
 # and we update it by downloading and replacing it with the specified or latest
 # version. The Zstandard compressed variant claude.zst is preferred when
-# available, which is about a third of the size of the uncompressed
+# available, which is less than half the size of the uncompressed
 # executable, and the result is verified the same way regardless.
 # In the regular setup this is simply a symlink to one of several
 # versions of the executable installed into directory ~/.local/share/claude.
@@ -109,16 +109,22 @@ echo "Existing version is ${existing_version}"
 
 echo "Finding target version..."
 base_url=https://downloads.claude.ai/claude-code-releases
+channel=
 if echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     echo "Specific version ${version}"
 else
-    echo "Release channel '${version}'"
-    version=$(curl --fail --silent --show-error --location "${base_url}/${version}")
+    channel="$version"
+    echo "Release channel '${channel}'"
+    version=$(curl --fail --silent --show-error --location "${base_url}/${channel}")
     if [ -z "$version" ]; then
         echo "Failed to resolve release channel version" >&2
         exit 1
     fi
-    echo "Version ${version}"
+    if ! echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+        echo "Release channel version '${version}' is not a valid version number" >&2
+        exit 1
+    fi
+    echo "Target version is ${version}"
 fi
 manifest=$(curl --fail --silent --show-error --location "${base_url}/${version}/manifest.json" | tr -d '\n\r\t' | sed 's/ \+/ /g')
 if [ -z "$manifest" ]; then
@@ -132,13 +138,36 @@ if [ "$version" != "$manifest_version" ]; then
 fi
 manifest_date=$(echo "$manifest" | sed -n 's/.*"buildDate": "\([^"]*\)".*/\1/p')
 if [ -n "$manifest_date" ]; then
-    echo "It was published $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
+    echo "It was built $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
 else
-    echo "Unable to find published date"
+    echo "Unable to find build date"
 fi
 echo "Comparing version..."
-if [ "$version" != "$existing_version" ]; then
+# If a release channel has moved back to an older version, we follow it like the
+# built-in updater does, unless the older version is before 2.1.353. From
+# January 6, 2027 the built-in updater keeps its existing version in that case,
+# and we do the same already now. The older version can still be installed by
+# giving it with --version.
+#
+# Versions are compared by letting sort check if the lines are already in order,
+# where --unique makes equal lines not count as in order. So it succeeds when
+# the first version is lower than the second.
+update=
+if [ "$version" = "$existing_version" ]; then
+    echo "Existing version ${existing_version} is up to date"
+elif [ -n "$channel" ] && printf '%s\n' "$version" "$existing_version" | sort --check=quiet --unique --version-sort; then
+    echo "NOTICE: Release channel '${channel}' has moved back to older version ${version}"
+    if printf '%s\n' "$version" 2.1.353 | sort --check=quiet --unique --version-sort; then
+        echo "Keeping existing version ${existing_version}, since ${version} is before version 2.1.353"
+        echo "  To install it anyway, run with argument --version ${version}"
+    else
+        update=1
+    fi
+else
     echo "NOTICE: A new version ${version} is available"
+    update=1
+fi
+if [ -n "$update" ]; then
     if [ -n "$dry_run" ]; then
         exit 2 # Note: Exit code 2 here to indicate not an error but an update was available!
     fi
@@ -175,10 +204,11 @@ if [ "$version" != "$existing_version" ]; then
     trap 'rm --force "${download_file}.zst" "${download_file}"; exit 1' HUP INT TERM
     # Prefer a compressed download, to reduce network traffic. In addition to
     # the regular manifest.json there is a manifest.zst.json, describing the
-    # same executables compressed with Zstandard and published alongside them
-    # as claude.zst instead of claude. For linux-x64 the compressed download is
-    # around 140 MiB instead of around 400 MiB as of version 2.1.335, i.e.
-    # about a third!
+    # same executables compressed with Zstandard and published alongside them as
+    # claude.zst instead of claude. For linux-x64 the compressed download is
+    # around 120 MiB instead of around 300 MiB since version 2.1.339 switched to
+    # executables compiled ahead of time, and before that it was around 140 MiB
+    # instead of around 400 MiB.
     # The size and checksum in the compressed manifest describe the compressed
     # file, so they are verified on the downloaded file before decompressing,
     # and then the decompressed result is verified against the size and
@@ -283,11 +313,8 @@ if [ "$version" != "$existing_version" ]; then
     else
         echo "Version successfully updated now ${new_version}"
     fi
-else
-    echo "Existing version ${existing_version} is up to date"
-    if [ -n "$dry_run" ]; then
-        exit 0 # Note: Exit here to skip the cleanup below, since a dry run should not change anything!
-    fi
+elif [ -n "$dry_run" ]; then
+    exit 0 # Note: Exit here to skip the cleanup below, since a dry run should not change anything!
 fi
 
 # Extra cleanup of stale PID files from crashed sessions.

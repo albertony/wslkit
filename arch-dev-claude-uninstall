@@ -94,7 +94,7 @@ echo "Considering binary directory '${bin_dir}'"
 echo "Considering os data directory '${os_data_home}'"
 rm --force "${bin_dir}/claude" # In regular setup this is a symlink to the current version of the application executable, in standalone this is the actual executable
 rm --recursive --force "${os_data_home}/claude" # In regular setup this contains multiple versions of the actual application executable
-rm --force "${os_data_home}/applications/claude-code-url-handler.desktop" # Desktop entry for the claude-cli:// URL handler, registered on startup unless setting disableDeepLinkRegistration is "disable"
+rm --force "${os_data_home}/applications/claude-code-url-handler.desktop" # Desktop entry for the claude-cli:// URL handler, registered when anything is first sent in an interactive session (or agent view starts in a trusted folder), unless setting disableDeepLinkRegistration is "disable"
 
 # Remove data files.
 echo "Removing data files..."

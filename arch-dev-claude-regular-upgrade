@@ -102,9 +102,9 @@ if [ "$latest_version" != "$manifest_version" ]; then
 fi
 manifest_date=$(echo "$manifest" | sed -n 's/.*"buildDate": "\([^"]*\)".*/\1/p')
 if [ -n "$manifest_date" ]; then
-    echo "Latest version was published $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
+    echo "Latest version was built $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
 else
-    echo "Unable to find published date"
+    echo "Unable to find build date"
 fi
 echo "Comparing version..."
 if [ "$latest_version" != "$existing_version" ]; then

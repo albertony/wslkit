@@ -11,8 +11,10 @@
 #
 # Note that the sandboxed mode requires two (otherwise optional) dependencies
 # socat and bubblewrap. If these are not installed, this script will just
-# report a warning, and Claude will automatically disable sandboxing until
-# they are installed.
+# report a warning, and still install Claude and configure it for sandboxing.
+# The sandbox configuration makes sure Claude will not start until the
+# dependencies are in place and sandboxing can be enabled (by default Claude
+# would automatically disable sandboxing until they are installed).
 #
 # This is a variant which creates a regular setup, corresponding to the setup
 # created by the official installation script https://claude.ai/install.sh
@@ -165,9 +167,9 @@ if [ "$version" != "$manifest_version" ]; then
 fi
 manifest_date=$(echo "$manifest" | sed -n 's/.*"buildDate": "\([^"]*\)".*/\1/p')
 if [ -n "$manifest_date" ]; then
-    echo "Published $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
+    echo "Built $(date --date="${manifest_date}" 2> /dev/null) (${manifest_date})"
 else
-    echo "Unable to find published date"
+    echo "Unable to find build date"
 fi
 expected_size=$(echo "$manifest" | sed -n 's/.*"linux-x64": {[^{}]*"size": \([0-9]*\).*/\1/p')
 if [ -z "$expected_size" ]; then
@@ -183,7 +185,9 @@ fi
 # regular manifest.json there is a manifest.zst.json, describing the same
 # executables compressed with Zstandard and published alongside them as
 # claude.zst instead of claude. For linux-x64 the compressed download is around
-# 140 MiB instead of around 400 MiB as of version 2.1.335, i.e. about a third!
+# 120 MiB instead of around 300 MiB since version 2.1.339 switched to
+# executables compiled ahead of time, and before that it was around 140 MiB
+# instead of around 400 MiB.
 # Note that this only helps for the temporary installer downloaded here, the
 # built-in install procedure still downloads whatever it downloads on its own.
 # The size and checksum in the compressed manifest describe the compressed file,
@@ -272,55 +276,89 @@ if ! "/tmp/claude-installer-${version}" install; then
 fi
 rm --force "/tmp/claude-installer-${version}"
 
-# Write relevant settings to the Claude configuration file (${config_dir}/settings.json,
-# by default ~/.claude/settings.json):
-# - Enable sandbox, but with regular permissions mode (auto-allow is default).
-#   This will be ignored if not both of the (otherwise optional) dependencies
-#   socat and bubblewrap are installed.
-# - Disable all MCP servers.
-# - Skip automatic addition of the official plugin marketplace on first run.
-#   - CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1
-#   - It can be done manually later, from the /plugin slash command, by adding
-#     "anthropics/claude-plugins-official" as a Marketplace.
+# Write relevant settings to the Claude configuration file
+# (${config_dir}/settings.json, by default ~/.claude/settings.json):
 # - Skip creating a standard desktop entry file on first prompt, which is used
-#   to register deep linking (URL handler) for claude-cli:// URLs.
+#   to register deep linking (URL handler) for claude-cli:// URLs
+#   (disableDeepLinkRegistration disable).
+# - Enable sandbox and configure it in hardened mode.
+#   - Don't start without the sandbox. Fail to start if sandbox can't be enabled
+#     (failIfUnavailable true). E.g. if dependencies socat or bubblewrap are
+#     missing, by default it would run with sandboxing disabled until these are
+#     in place.
+#   - Strict sandbox mode, which stops Claude from retrying a command outside
+#     the sandbox after the sandbox blocks it, so that only commands matching
+#     excludedCommands run unsandboxed (allowUnsandboxedCommands false).
+#   - Regular permissions mode, so sandboxed commands still go through the
+#     normal permission flow (autoAllowBashIfSandboxed false). This is the
+#     default since Claude Code version 2.1.325, before that auto-allow mode was
+#     the default, but we set it explicitly to be sure. Since version 2.1.345
+#     auto mode ignores it and checks sandboxed commands like any other.
+# - Skip automatic addition of the official plugin marketplace on first run
+#   (CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1). It can be done
+#   manually later, from the /plugin slash command, by adding
+#   "anthropics/claude-plugins-official" as a Marketplace.
+# - Don't fetch claude.ai connectors (MCP servers) from an active claude.ai
+#   account (disableClaudeAiConnectors true), and also block all other MCP
+#   servers, regardless of how they were added (allowedMcpServers set to an
+#   empty list).
+# - Disable artifacts, which publish session output as web pages on claude.ai
+#   (enableArtifact false). They are already off when
+#   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 is set, but we set it anyway in
+#   case that is removed later. Since Claude Code version 2.1.337 the empty
+#   allowedMcpServers list no longer blocks them.
+# - Don't sync the skills and plugins enabled for the claude.ai account into
+#   Claude Code (syncClaudeAiSkills and syncClaudeAiPlugins false). Syncing is
+#   already off when CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 is set, but we
+#   set these anyway in case that is removed later, since from Claude Code
+#   version 2.1.341 DISABLE_TELEMETRY=1 alone no longer stops it.
 # - Enable more privacy, minimize interference and unnecessary network traffic.
-#   - Disable telemetry, error reporting and feedback prompts.
-#     - DISABLE_TELEMETRY=1
-#       - Opt out of Statsig telemetry.
-#       - This implicitly also sets CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1.
-#     - DISABLE_FEEDBACK_COMMAND=1
-#       - Disables the /feedback command.
-#     - DISABLE_ERROR_REPORTING=1
-#       - Opt out of Sentry error reporting.
-#     - CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
-#       - Disable the "How is Claude doing?" session quality surveys.
-#       - This is already implicitly disabled due to DISABLE_TELEMETRY=1, but we
-#         set it anyway for completeness, and just in case.
-#   - Disable automatic terminal title updates based on conversation context.
-#     - CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
-#   - Disable auto-updater. This is a bigger decision than the above, but for a
-#     consistent environment and minimal network traffic it may make sense to
-#     handle updates manually.
-#     - DISABLE_AUTOUPDATER=1
-#       - This disables automatic updates. By default Claude checks for updates
-#         on startup and periodically while running, and it will download and
-#         install in the background, and they take effect the next time Claude
-#         Code is started.
-#       - One can still trigger updates manually from command line, with
-#         command "claude update".
-#   - Disable everything leading to unnecessary network traffic, which implicitly
-#     includes all of the above.
-#     - CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-#       - Equivalent of setting DISABLE_AUTOUPDATER, DISABLE_FEEDBACK_COMMAND,
-#         DISABLE_ERROR_REPORTING, and DISABLE_TELEMETRY. Also since
-#         CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY is implicit when DISABLE_TELEMETRY,
-#         setting CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC will in reality
-#         cover all of the environment variables above! We could therefore remove
-#         all others, but we set them anyway for completeness, and just in case.
-#         Also, should we later decide to keep the auto-updater enabled, we can
-#         no longer use CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, and would
-#         then have to reintroduce all others.
+#   - Disable telemetry (DISABLE_TELEMETRY=1).
+#     - Opt out of usage metrics.
+#     - This implicitly also sets CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1.
+#     - This also turns off feature-flag fetching, which is the effect of
+#       CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1.
+#   - Disable feedback reports (DISABLE_FEEDBACK_COMMAND=1).
+#     - Disables the /feedback, /bug and /share commands and Claude-drafted
+#       feedback.
+#   - Disable error reporting (DISABLE_ERROR_REPORTING=1).
+#     - Opt out of Sentry error reporting.
+#   - Disable surveys (CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1).
+#     - Disable the "How is Claude doing?" session quality surveys.
+#     - This is already implicitly disabled due to DISABLE_TELEMETRY=1, but we
+#       set it anyway for completeness, and just in case.
+#   - Disable auto-updater (DISABLE_AUTOUPDATER=1).
+#     - This is a bigger decision than the above, but for a consistent
+#       environment and minimal network traffic it may make sense to handle
+#       updates manually.
+#     - By default Claude checks for updates on startup and periodically while
+#       running, and it will download and install in the background, and they
+#       take effect the next time Claude Code is started.
+#     - Note that plugin and marketplace auto-update are also disabled, unless
+#       FORCE_AUTOUPDATE_PLUGINS=1 is set.
+#     - One can still trigger updates manually from command line, with command
+#       'claude update'.
+#     - This is implicit when CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1.
+#   - Disable everything leading to unnecessary network traffic
+#     (CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1), which implicitly includes
+#     most of the above.
+#     - Includes the effect of DISABLE_AUTOUPDATER, DISABLE_FEEDBACK_COMMAND,
+#       DISABLE_ERROR_REPORTING and DISABLE_TELEMETRY, and therefore also of
+#       CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY and of turning off feature-flag
+#       fetching. It also disables more, such as release notes, the PR status
+#       badge checks and the marketplace refresh before a plugin install, and it
+#       makes Remote Control unavailable. It does not cover
+#       CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL or
+#       CLAUDE_CODE_DISABLE_TERMINAL_TITLE. We could therefore remove the ones
+#       it covers, but we set them anyway for completeness, and just in case.
+#       Also, should we later decide we want some of the features, we would have
+#       to remove CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, but would then have
+#       to reintroduce all others for features we still don't want.
+#   - Disable automatic terminal title updates based on conversation context
+#     (CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1).
+#     - Each title takes a background model request, and since Claude Code
+#       version 2.1.337 this also happens when
+#       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 is set.
 echo
 echo "Creating initial Claude Code configuration..."
 settings_file="${config_dir}/settings.json"
@@ -332,7 +370,11 @@ if [ ! -f "$settings_file" ] || [ -w "$settings_file" ]; then
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "disableDeepLinkRegistration": "disable",
+  "disableClaudeAiConnectors": true,
   "allowedMcpServers": [],
+  "enableArtifact": false,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": true,

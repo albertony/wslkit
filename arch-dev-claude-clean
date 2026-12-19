@@ -115,7 +115,7 @@ rm --recursive --force "${config_dir}/image-cache"
 rm --recursive --force "${config_dir}/jobs"
 rm --recursive --force "${config_dir}/paste-cache"
 rm --recursive --force "${config_dir}/plans"
-rm --recursive --force "${config_dir}/plugins/.trash" # Recoverable trash of removed plugins, which grew without limit before version 2.1.314
+rm --recursive --force "${config_dir}/plugins/.trash" # Recoverable trash of removed plugins (and since version 2.1.348 of unpushed local changes in marketplace folders that updates replaced), which grew without limit before version 2.1.314
 rm --recursive --force "${config_dir}/projects"
 rm --recursive --force "${config_dir}/session-env"
 rm --recursive --force "${config_dir}/sessions"
